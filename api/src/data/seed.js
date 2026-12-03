@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const User = require('../models/User');
+const logger = require('../utils/logger');
 
 // Siembra el usuario admin con las credenciales del .env si todavía no existe
 const seedAdmin = async () => {
@@ -7,7 +8,7 @@ const seedAdmin = async () => {
     const password = process.env.ADMIN_PASSWORD;
 
     if (!email || !password) {
-        console.warn('⚠️  ADMIN_EMAIL o ADMIN_PASSWORD no están definidos: no se siembra el admin.');
+        logger.warn('ADMIN_EMAIL o ADMIN_PASSWORD no están definidos: no se siembra el admin');
         return;
     }
 
@@ -21,7 +22,7 @@ const seedAdmin = async () => {
         password: hashedPassword,
         role: 'admin'
     });
-    console.log('✅ Usuario Admin sembrado con éxito.');
+    logger.info('Usuario admin sembrado');
 };
 
 module.exports = seedAdmin;

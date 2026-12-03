@@ -1,7 +1,6 @@
-// Middleware personalizado: Logger de tiempos de petición y middleware de ruta
+// Middleware personalizado: marca la hora de la petición (el log lo hace pino-http) y middleware de ruta
 const requestTimer = (req, res, next) => {
     req.requestTime = new Date().toISOString();
-    console.log(`[${req.requestTime}] ${req.method} a ${req.originalUrl}`);
     next();
 };
 

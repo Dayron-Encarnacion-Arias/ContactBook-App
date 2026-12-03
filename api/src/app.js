@@ -1,33 +1,43 @@
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
-const morgan = require('morgan');
-const fs = require('fs');
-const path = require('path');
+const pinoHttp = require('pino-http');
 const rateLimit = require('express-rate-limit');
 
 // Importaciones de archivos locales
+const logger = require('./utils/logger');
+const { parseOrigins } = require('./config/env');
 const { errorHandler, notFound } = require('./middlewares/errorHandler');
 const { requestTimer } = require('./middlewares/customMiddleware');
+const healthRoutes = require('./routes/healthRoutes');
 const authRoutes = require('./routes/authRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 
 const app = express();
 
-// 1. Configuración de Morgan con stream hacia logs/access.log (la carpeta se crea si no existe)
-const logsDir = path.join(__dirname, '..', 'logs');
-fs.mkdirSync(logsDir, { recursive: true });
-const accessLogStream = fs.createWriteStream(
-    path.join(logsDir, 'access.log'),
-    { flags: 'a' } // 'a' significa append (agrega al final del archivo sin sobreescribir)
-);
+// Render (y cualquier proxy) pone la IP real del cliente en X-Forwarded-For
+app.set('trust proxy', 1);
+
+// 1. Logs de cada petición en JSON (pino). Solo método, ruta y estado: ni headers ni body,
+//    así nunca salen tokens ni contraseñas. /health no se registra para no llenar el log.
+app.use(pinoHttp({
+    logger,
+    autoLogging: { ignore: (req) => req.url === '/health' },
+    customLogLevel: (req, res, err) => {
+        if (err || res.statusCode >= 500) return 'error';
+        if (res.statusCode >= 400) return 'warn';
+        return 'info';
+    },
+    serializers: {
+        req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+        res: (res) => ({ statusCode: res.statusCode }),
+    },
+}));
 
 // 2. Middlewares Globales de terceros
 app.use(helmet());
-// CORS_ORIGIN limita qué frontend puede llamar a la API (por defecto, cualquiera)
-app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
-app.use(morgan('combined', { stream: accessLogStream })); // Registra protocolos HTTP y detalles en el archivo
-app.use(morgan('dev')); // Mantiene la salida visual en la consola
+// CORS limitado a los orígenes de CORS_ORIGIN (el dominio del frontend; varios, separados por comas)
+app.use(cors({ origin: parseOrigins(process.env.CORS_ORIGIN) }));
 app.use(express.json());
 
 // 3. Middlewares personalizados globales
@@ -48,6 +58,7 @@ app.get('/', (req, res) => {
 });
 
 // 5. Rutas
+app.use('/health', healthRoutes);
 app.use('/auth', authRoutes);
 app.use('/contacts', contactLimiter, contactRoutes);
 
