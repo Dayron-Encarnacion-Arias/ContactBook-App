@@ -9,10 +9,10 @@ Libreta de contactos con **React** (frontend), **Node.js + Express** (API) y **M
 
 | Qué | URL |
 |---|---|
-| Frontend (Vercel) | https://PENDIENTE.vercel.app |
-| API (Render) | https://PENDIENTE.onrender.com |
-| Salud de la API | https://PENDIENTE.onrender.com/health |
-| Página de estado | https://PENDIENTE |
+| Frontend (Vercel) | https://contactbook-eight.vercel.app |
+| API (Render) | https://contactbook-api-71ge.onrender.com |
+| Salud de la API | https://contactbook-api-71ge.onrender.com/health |
+| Página de estado (UptimeRobot) | https://stats.uptimerobot.com/MKxMSF8mEC |
 
 > La API está en el plan gratuito de Render: si pasa un rato sin tráfico se duerme y la primera petición tarda unos 30-50 s. El monitor de uptime la consulta cada 5 minutos, así que casi siempre está despierta.
 
@@ -136,7 +136,7 @@ flowchart LR
 
 ### ¿Está sana?
 
-1. Abre la **página de estado** (arriba, en URLs públicas) o `https://PENDIENTE.onrender.com/health`.
+1. Abre la **página de estado** (arriba, en URLs públicas) o https://contactbook-api-71ge.onrender.com/health.
 2. `200` con `"db":"up"`: todo bien. `503` con `"db":"down"`: la API vive pero no llega a Atlas (mira Atlas: clúster pausado, usuario o Network Access). Sin respuesta: la instancia está caída o despertando (espera un minuto y mira los logs).
 
 ### ¿Dónde veo los logs?
