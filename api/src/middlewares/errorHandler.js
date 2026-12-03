@@ -1,4 +1,5 @@
 const AppError = require('../utils/AppError');
+const logger = require('../utils/logger');
 
 const errorHandler = (err, req, res, next) => {
     // Errores de Mongoose que se traducen a respuestas claras
@@ -13,7 +14,8 @@ const errorHandler = (err, req, res, next) => {
     err.statusCode = err.statusCode || 500;
     err.status = err.status || 'error';
 
-    if (err.statusCode === 500) console.error(err);
+    // El error completo va al log (JSON, con la traza); al cliente, solo un mensaje genérico
+    if (err.statusCode === 500) (req.log || logger).error({ err }, 'Error interno');
 
     res.status(err.statusCode).json({
         status: err.status,

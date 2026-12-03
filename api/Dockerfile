@@ -10,16 +10,17 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # ---------- Etapa 2: imagen final, solo lo necesario para ejecutar ----------
 FROM node:22-alpine AS runtime
-ENV NODE_ENV=production
+# Commit con el que se construyó la imagen (lo pasa cd.yml); sale en GET /health
+ARG GIT_SHA=local
+ENV NODE_ENV=production \
+    GIT_SHA=${GIT_SHA}
 WORKDIR /app
 
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package*.json ./
 COPY --chown=node:node src ./src
 
-# Carpeta de logs con permisos para el usuario sin privilegios
-RUN mkdir -p logs && chown node:node logs
-
+# Los logs van a stdout en JSON (pino): no hace falta carpeta de logs
 USER node
 
 EXPOSE 3000

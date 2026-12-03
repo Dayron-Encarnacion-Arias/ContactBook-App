@@ -59,9 +59,56 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # La URL de la API se incrusta en el frontend al compilar (la API la ignora)
+          # VITE_API_URL se incrusta en el frontend al compilar (la API la ignora).
+          # GIT_SHA queda dentro de la API y sale en GET /health (el web lo ignora).
           build-args: |
             VITE_API_URL=${{ vars.VITE_API_URL }}
+            GIT_SHA=${{ github.sha }}
           # Caché de capas en GitHub Actions, una por imagen
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # ---------- Despliegue de la API en Render ----------
+  # Cuando la imagen sha-… ya está en GHCR, el deploy hook le dice a Render que la use.
+  # Solo en merges a main (un tag v*.*.* publica la versión pero no despliega).
+  deploy-api:
+    name: deploy (render)
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.API_URL }}
+    steps:
+      - name: Disparar el deploy hook de Render
+        env:
+          # La URL del hook lleva una clave: va en un secret y nunca se imprime
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Falta el secret RENDER_DEPLOY_HOOK_URL"
+            exit 1
+          fi
+          IMAGE="ghcr.io/dayron-encarnacion-arias/contactbook-api:sha-${GITHUB_SHA::7}"
+          echo "Desplegando $IMAGE"
+          curl --fail --silent --show-error --output /dev/null \
+            --get --data-urlencode "imgURL=$IMAGE" "$RENDER_DEPLOY_HOOK_URL"
+
+      # Espera a que /health responda 200 con la versión de este commit
+      # (mientras Render despliega, la versión anterior sigue respondiendo)
+      - name: Comprobar /health de la versión nueva
+        if: vars.API_URL != ''
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          VERSION="${GITHUB_SHA::7}"
+          for i in $(seq 1 40); do
+            body=$(curl -s --max-time 10 "$API_URL/health" || true)
+            echo "Intento $i: $body"
+            if echo "$body" | grep -q '"status":"ok"' && echo "$body" | grep -q "\"version\":\"$VERSION\""; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::La versión $VERSION no respondió sana en /health en 10 minutos"
+          exit 1
